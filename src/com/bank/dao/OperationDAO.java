@@ -38,12 +38,22 @@ public class OperationDAO {
             ps.setInt(1, compteId);
             ResultSet rs = ps.executeQuery();
 
-            System.out.println("--- 📜 DERNIÈRES OPÉRATIONS ---");
+            System.out.println("\n📜 --- RELEVÉ DES DERNIÈRES OPÉRATIONS ---");
+            System.out.println(String.format("%-20s | %-15s | %-10s", "DATE", "TYPE", "MONTANT"));
+            System.out.println("-------------------------------------------------------");
+            
+            boolean found = false;
             while (rs.next()) {
-                System.out.println(rs.getTimestamp("date_operation") + " | " + 
-                                   rs.getString("type_op") + " | " + 
-                                   rs.getDouble("montant") + " DH");
+                found = true;
+                System.out.println(String.format("%-20s | %-15s | %-10s DH", 
+                    rs.getString("date_operation"), 
+                    rs.getString("type_op"), 
+                    rs.getString("montant")));
             }
+            
+            if(!found) System.out.println("   (Aucune opération enregistrée)");
+            System.out.println("-------------------------------------------------------\n");
+            
         } catch (Exception e) { e.printStackTrace(); }
     }
 }

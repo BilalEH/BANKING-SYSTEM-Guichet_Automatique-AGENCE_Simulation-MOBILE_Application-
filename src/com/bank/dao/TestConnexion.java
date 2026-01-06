@@ -29,7 +29,7 @@ public class TestConnexion {
                 // --- TEST VIREMENT ---
                 BanqueService service = new BanqueService();
                 // On vire 1000 DH de l'Epargne vers le Courant
-                service.effectuerVirement(compteEpargne, compteCourant, 1000.0);
+//                service.effectuerVirement(compteEpargne, compteCourant, 1000.0);
 
                 System.out.println("\n--- Après Virement ---");
                 System.out.println("Courant : " + compteCourant.getSolde()); // Doit augmenter

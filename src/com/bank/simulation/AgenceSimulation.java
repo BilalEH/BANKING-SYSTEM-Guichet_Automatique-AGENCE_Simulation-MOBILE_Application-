@@ -14,8 +14,7 @@ public class AgenceSimulation {
     private Queue<TacheClient> fileAttente = new LinkedList<>();
     private List<Guichetier> guichetiers = new ArrayList<>();
     private boolean agenceOuverte = false;
-    private CompteDAO compteDAO = new CompteDAO(); // باش نجيبو حسابات حقيقية
-    
+    private CompteDAO compteDAO = new CompteDAO();
     // Stats Globales
     public static boolean EN_PANNE = false; 
     public static int CLIENTS_SERVIS = 0;
@@ -29,8 +28,6 @@ public class AgenceSimulation {
         EN_PANNE = false;
         CLIENTS_SERVIS = 0;
         MONTANT_TOTAL_ECHANGE = 0;
-
-        // نجيبو الحسابات الحقيقية من DB باش نخدمو عليهم
         List<Compte> comptesReels = compteDAO.getAllComptes();
         if (comptesReels.isEmpty()) {
             System.out.println("⚠️ [ERREUR] Aucun compte en banque pour simuler !");
@@ -39,7 +36,7 @@ public class AgenceSimulation {
 
         // Démarrage initial (2 employés)
         ajouterGuichetier("Ahmed");
-        ajouterGuichetier("Fatima");
+        ajouterGuichetier("Ilyas");
 
         // Thread Generateur (Le Monde)
         generateurClients = new Thread(() -> {
@@ -47,21 +44,28 @@ public class AgenceSimulation {
             Random rand = new Random();
             while (agenceOuverte) {
                 try {
-                    Thread.sleep(rand.nextInt(4000) + 2000); // كل 2-6 ثواني كليان جديد
+                    Thread.sleep(rand.nextInt(3000) + 1000);
+
+                    int opChoice = rand.nextInt(3);
+                    TypeOperation type = opChoice == 0 ? TypeOperation.RETRAIT : 
+                                         (opChoice == 1 ? TypeOperation.VERSEMENT : TypeOperation.VIREMENT);
                     
-                    TypeOperation type = rand.nextBoolean() ? TypeOperation.RETRAIT : TypeOperation.VERSEMENT;
-                    double montant = (rand.nextInt(10) + 1) * 100; // 100 - 1000 DH
+                    double montant = (rand.nextInt(10) + 1) * 100;
+                    Compte c1 = comptesReels.get(rand.nextInt(comptesReels.size()));
                     
-                    // نختارو حساب عشوائي من لاباز
-                    Compte compteRandom = comptesReels.get(rand.nextInt(comptesReels.size()));
-                    
-                    // نكرييو المهمة ونزيدو الحساب المستهدف فيها
                     TacheClient tache = new TacheClient(idCounter++, type, montant);
-                    // *ملاحظة:* خصك تزيد Champ 'compteCible' في TacheClient باش تخدم هاد اللقطة مزيان
-                    // ولكن باش مانعقدوش، غنخليو Guichetier هو اللي يقرر الحساب (شوف التغيير في Guichetier لتحت)
+                    tache.setCompteSource(c1);
+
+                    if (type == TypeOperation.VIREMENT) {
+                        Compte c2;
+                        do {
+                            c2 = comptesReels.get(rand.nextInt(comptesReels.size()));
+                        } while (c2.getId() == c1.getId());
+                        tache.setCompteDestination(c2);
+                    }
                     
-                    ajouterAuFile(tache, compteRandom);
-                    
+                    ajouterAuFile(tache, c1); // Note: Update ajouterAuFile to print type
+
                 } catch (InterruptedException e) { break; }
             }
         });
@@ -69,7 +73,6 @@ public class AgenceSimulation {
     }
 
     public void ajouterGuichetier(String nom) {
-        // Guichetier دابا كياخد غير السمية والصف، الحساب غيجيبو من TacheClient
         Guichetier g = new Guichetier(nom, fileAttente);
         guichetiers.add(g);
         g.start();
@@ -78,7 +81,6 @@ public class AgenceSimulation {
 
     public void licencierGuichetier() {
         if (!guichetiers.isEmpty()) {
-            // نحيدو آخر واحد تزاد
             Guichetier g = guichetiers.remove(guichetiers.size() - 1);
             g.arreterTravail();
             System.out.println("\t\t🚫 [RH] Licenciement de : " + g.getNomGuichetier());

@@ -11,7 +11,6 @@ public class Guichetier extends Thread {
     private boolean enService = true;
     private BanqueService service = new BanqueService();
 
-    // Note: On a enlevé 'compteCible' du constructeur car chaque client a son propre compte maintenant
 
     public Guichetier(String nom, Queue<TacheClient> file) {
         this.nom = nom;
@@ -26,8 +25,7 @@ public class Guichetier extends Thread {
         
         while (enService) {
             try {
-                // 1. GESTION DE LA PANNE (PAUSE)
-                // Tant que l'agence est en panne, on dort
+                // 1. GESTION DE LA PANNE
                 while (AgenceSimulation.EN_PANNE) {
                     Thread.sleep(1000); 
                 }
@@ -39,17 +37,16 @@ public class Guichetier extends Thread {
                     if (!fileAttente.isEmpty()) {
                         tache = fileAttente.poll();
                     } else {
-                        fileAttente.wait(); // Attendre un nouveau client
+                        fileAttente.wait();
                     }
                 }
 
-                // 3. TRAITEMENT (Si on a trouvé un client et qu'il n'y a pas de panne soudaine)
+                // 3. TRAITEMENT
                 if (tache != null && !AgenceSimulation.EN_PANNE) {
                     traiterClient(tache);
                 }
 
             } catch (InterruptedException e) {
-                // Interruption propre (quand on ferme l'agence)
                 break;
             }
         }
@@ -60,18 +57,22 @@ public class Guichetier extends Thread {
         System.out.println("\t\t⚡ [" + nom + "] Sert Client #" + tache.getIdClient() + " (" + tache.getTypeOperation() + ")");
         
         try {
-            // Simulation du temps de travail (3 sec)
+            // temps de travail 3 sec
             Thread.sleep(3000); 
             
             // Exécution réelle via le Service
-            if (tache.getCompteCible() != null) {
+            if (tache.getCompteSource() != null) {
                 if (tache.getTypeOperation() == TypeOperation.RETRAIT) {
-                    service.effectuerRetrait(tache.getCompteCible(), tache.getMontant());
-                } else {
-                    // On utilise verser directement sur l'objet compte (ou via service si tu as ajouté depot)
-                    tache.getCompteCible().verser(tache.getMontant());
-                    // Note: Idéalement il faut update la DB ici pour le versement aussi
-                    // service.effectuerVersement(tache.getCompteCible(), tache.getMontant());
+                    service.effectuerRetrait(tache.getCompteSource(), tache.getMontant());
+                    
+                } else if (tache.getTypeOperation() == TypeOperation.VERSEMENT) {
+                    tache.getCompteSource().verser(tache.getMontant());
+                    
+                } else if (tache.getTypeOperation() == TypeOperation.VIREMENT) {
+                	if (tache.getCompteDestination() != null) {
+                        service.effectuerVirement(tache.getCompteSource(), tache.getCompteDestination(), tache.getMontant());
+                        System.out.println("\t\t🔀 [" + nom + "] Virement ID " + tache.getCompteSource().getId() + " -> " + tache.getCompteDestination().getId());
+                    }
                 }
                 
                 // MISE A JOUR DES STATS GLOBALES
@@ -90,6 +91,5 @@ public class Guichetier extends Thread {
 
     public void arreterTravail() {
         this.enService = false;
-        this.interrupt(); // Réveiller le thread s'il dort pour qu'il s'arrête
     }
 }

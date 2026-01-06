@@ -116,4 +116,28 @@ public class CompteDAO {
         } catch (Exception e) { e.printStackTrace(); }
         return list;
     }
+    
+    public Compte getCompteByRib(String rib) {
+        Compte compte = null;
+        try {
+            Connection con = DbConnection.getConnection();
+            String sql = "SELECT * FROM comptes WHERE rib = ?";
+            PreparedStatement ps = con.prepareStatement(sql);
+            ps.setString(1, rib);
+            ResultSet rs = ps.executeQuery();
+
+            if (rs.next()) {
+                String type = rs.getString("type_compte");
+                double solde = rs.getDouble("solde");
+                
+                if ("COURANT".equals(type)) {
+                    compte = new com.bank.model.CompteCourant(rib, solde, null, rs.getDouble("decouvert_autorise"));
+                } else {
+                    compte = new com.bank.model.CompteEpargne(rib, solde, null, rs.getDouble("taux_interet"));
+                }
+                compte.setId(rs.getInt("id"));
+            }
+        } catch (Exception e) { e.printStackTrace(); }
+        return compte;
+    }
 }

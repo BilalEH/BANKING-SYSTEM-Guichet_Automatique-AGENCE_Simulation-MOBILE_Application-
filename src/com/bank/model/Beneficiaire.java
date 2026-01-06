@@ -12,8 +12,9 @@ public class Beneficiaire {
         this.rib = rib;
         this.clientId = clientId;
     }
+    
     // Getters
     public String getNom() { return nom; }
     public String getRib() { return rib; }
-    public int getClientId() { return clientId; }
+    public int getId() { return id; }
 }
