@@ -15,7 +15,7 @@ public class AgenceSimulation {
     private List<Guichetier> guichetiers = new ArrayList<>();
     private boolean agenceOuverte = false;
     private CompteDAO compteDAO = new CompteDAO();
-    // Stats Globales
+    
     public static boolean EN_PANNE = false; 
     public static int CLIENTS_SERVIS = 0;
     public static double MONTANT_TOTAL_ECHANGE = 0;
@@ -26,66 +26,79 @@ public class AgenceSimulation {
         if (agenceOuverte) return;
         agenceOuverte = true;
         EN_PANNE = false;
-        CLIENTS_SERVIS = 0;
-        MONTANT_TOTAL_ECHANGE = 0;
+        
         List<Compte> comptesReels = compteDAO.getAllComptes();
-        if (comptesReels.isEmpty()) {
-            System.out.println("⚠️ [ERREUR] Aucun compte en banque pour simuler !");
+        if (comptesReels.size() < 2) {
+            System.out.println("⚠️ Il faut au moins 2 comptes en banque pour la simulation !");
             return;
         }
 
-        // Démarrage initial (2 employés)
+        // 1. Lancer les Guichetiers
         ajouterGuichetier("Ahmed");
-        ajouterGuichetier("Ilyas");
+        ajouterGuichetier("Fatima");
 
-        // Thread Generateur (Le Monde)
+        // 2. Lancer le Moniteur (DAEMON THREAD)
+        lancerMoniteurStats();
+
+        // 3. Lancer le Générateur de Clients
         generateurClients = new Thread(() -> {
             int idCounter = 1;
             Random rand = new Random();
             while (agenceOuverte) {
                 try {
-                    Thread.sleep(rand.nextInt(3000) + 1000);
-
-                    int opChoice = rand.nextInt(3);
-                    TypeOperation type = opChoice == 0 ? TypeOperation.RETRAIT : 
-                                         (opChoice == 1 ? TypeOperation.VERSEMENT : TypeOperation.VIREMENT);
+                    Thread.sleep(rand.nextInt(3000) + 2000);
                     
+                    // Génération aléatoire d'opération
+                    TypeOperation type = TypeOperation.values()[rand.nextInt(3)]; // RETRAIT, VERSEMENT, VIREMENT
                     double montant = (rand.nextInt(10) + 1) * 100;
-                    Compte c1 = comptesReels.get(rand.nextInt(comptesReels.size()));
                     
+                    Compte c1 = comptesReels.get(rand.nextInt(comptesReels.size()));
                     TacheClient tache = new TacheClient(idCounter++, type, montant);
                     tache.setCompteSource(c1);
 
                     if (type == TypeOperation.VIREMENT) {
                         Compte c2;
-                        do {
-                            c2 = comptesReels.get(rand.nextInt(comptesReels.size()));
-                        } while (c2.getId() == c1.getId());
+                        do { c2 = comptesReels.get(rand.nextInt(comptesReels.size())); } while (c2.getId() == c1.getId());
                         tache.setCompteDestination(c2);
                     }
                     
-                    ajouterAuFile(tache, c1); // Note: Update ajouterAuFile to print type
-
+                    ajouterAuFile(tache);
+                    
                 } catch (InterruptedException e) { break; }
             }
         });
         generateurClients.start();
     }
 
+    // Le Thread Espion (Daemon)
+    private void lancerMoniteurStats() {
+        Thread monitor = new Thread(() -> {
+            while (agenceOuverte) {
+                try {
+                    Thread.sleep(5000); // Check every 5s
+                    if (!EN_PANNE) {
+                        System.out.println("\n📊 [AUTO-LOG] Performance: " + CLIENTS_SERVIS + " servis | " + fileAttente.size() + " en attente.");
+                        System.out.print("👉 ORDRE : ");
+                    }
+                } catch (InterruptedException e) { break; }
+            }
+        });
+        monitor.setDaemon(true); // Meurt quand l'app s'arrête
+        monitor.start();
+    }
+
     public void ajouterGuichetier(String nom) {
         Guichetier g = new Guichetier(nom, fileAttente);
         guichetiers.add(g);
         g.start();
-        System.out.println("\t\t📢 [RH] Recrutement de : " + nom);
+        System.out.println("\t📢 Recrutement: " + nom);
     }
 
     public void licencierGuichetier() {
         if (!guichetiers.isEmpty()) {
             Guichetier g = guichetiers.remove(guichetiers.size() - 1);
             g.arreterTravail();
-            System.out.println("\t\t🚫 [RH] Licenciement de : " + g.getNomGuichetier());
-        } else {
-            System.out.println("\t\t⚠️ Aucun guichetier à virer !");
+            System.out.println("\t🚫 Licenciement: " + g.getNomGuichetier());
         }
     }
 
@@ -97,10 +110,18 @@ public class AgenceSimulation {
     
     public void togglePanne() {
         EN_PANNE = !EN_PANNE;
-        if (EN_PANNE) System.out.println("\t\t🛑 [URGENT] PANNE GÉNÉRALE DÉCLENCHÉE !");
+        if (EN_PANNE) System.out.println("\t🛑 PANNE GÉNÉRALE !");
         else {
-            System.out.println("\t\t✅ [FIX] SYSTÈME RÉPARÉ.");
+            System.out.println("\t✅ RÉPARÉ.");
             synchronized(fileAttente) { fileAttente.notifyAll(); }
+        }
+    }
+
+    private void ajouterAuFile(TacheClient tache) {
+        synchronized (fileAttente) {
+            fileAttente.add(tache);
+            System.out.println("\t👋 Client #" + tache.getIdClient() + " (" + tache.getTypeOperation() + ")");
+            fileAttente.notify();
         }
     }
     
@@ -111,15 +132,5 @@ public class AgenceSimulation {
         System.out.println("   💰 Volume échangé : " + MONTANT_TOTAL_ECHANGE + " DH");
         System.out.println("   👷 Guichetiers actifs : " + guichetiers.size());
         System.out.println("---------------------------\n");
-    }
-
-    private void ajouterAuFile(TacheClient tache, Compte c) {
-        synchronized (fileAttente) {
-            tache.setCompteCible(c); // خاصك تزيد هاد Setter في TacheClient
-            fileAttente.add(tache);
-            // كنستعملو Tabulation \t باش نبعدو اللوج على الموني
-            System.out.println("\t👋 [ACCUEIL] Client #" + tache.getIdClient() + " (Compte ID:" + c.getId() + ")");
-            fileAttente.notify();
-        }
     }
 }
